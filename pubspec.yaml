@@ -1,0 +1,139 @@
+name: markaz_sanabilul_uloom
+description: "MARKAZ SANABILUL ULOOM Book Billing Software"
+publish_to: 'none'
+
+version: 1.0.3+4
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+# ============================================================
+# DEPENDENCIES
+# ============================================================
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ==============================
+  # ICONS
+  # ==============================
+  cupertino_icons: ^1.0.8
+
+  # ==============================
+  # FIREBASE
+  # ==============================
+  firebase_core: ^4.9.0
+  cloud_firestore: ^6.4.1
+  firebase_storage: ^13.0.0
+
+  # ==============================
+  # IMAGE PICKER
+  # ==============================
+  image_picker: ^1.2.1
+
+  # ==============================
+  # IMAGE PROCESSING
+  # ==============================
+  image: ^4.5.4
+
+  # ==============================
+  # PDF AND PRINTING
+  # ==============================
+  pdf: ^3.11.3
+  printing: ^5.14.2
+
+  # ==============================
+  # SAVE PDF FILES
+  # ==============================
+  file_selector: ^1.0.4
+
+  # ==============================
+  # OPEN URLs
+  # ==============================
+  url_launcher: ^6.3.2
+
+  # ==============================
+  # NOTIFICATION SOUND
+  # ==============================
+  audioplayers: ^6.5.1
+
+
+# ============================================================
+# DEV DEPENDENCIES
+# ============================================================
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+  # ==============================
+  # APP ICONS
+  # ==============================
+  flutter_launcher_icons: ^0.14.4
+
+
+# ============================================================
+# FLUTTER LAUNCHER ICONS
+# ============================================================
+
+flutter_launcher_icons:
+  android: true
+
+  windows:
+    generate: true
+    image_path: "assets/images/logo.png"
+    icon_size: 256
+
+  image_path: "assets/images/logo.png"
+
+
+# ============================================================
+# FLUTTER
+# ============================================================
+
+flutter:
+  uses-material-design: true
+
+  # ==========================================================
+  # ASSETS
+  # ==========================================================
+
+  # Images: logo.png, payment_qr.jpg, seal.png
+  # Fonts and sounds folders are also included.
+  assets:
+    - assets/images/
+    - assets/fonts/
+    - assets/sounds/
+
+  # ==========================================================
+  # FONTS
+  # ==========================================================
+
+  fonts:
+
+    # --------------------------------------------------------
+    # NOTO SANS
+    # --------------------------------------------------------
+
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-VariableFont_wdth,wght.ttf
+
+    # --------------------------------------------------------
+    # NOTO SANS MALAYALAM
+    # --------------------------------------------------------
+
+    - family: NotoSansMalayalam
+      fonts:
+        - asset: assets/fonts/NotoSansMalayalam-VariableFont_wdth,wght.ttf
+
+    # --------------------------------------------------------
+    # NOTO SANS ARABIC
+    # --------------------------------------------------------
+
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic-VariableFont_wdth,wght.ttf
