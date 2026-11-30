@@ -1,4 +1,4 @@
-name: Build Sanabil Windows Software
+﻿name: Build Sanabil Windows Software
 
 on:
   push:
@@ -47,14 +47,14 @@ jobs:
         run: |
           Compress-Archive `
             -Path "build/windows/x64/runner/Release/*" `
-            -DestinationPath "sanabil-windows-x64.zip" `
+            -DestinationPath "markaz_sanabilul_uloom_windows.zip" `
             -Force
 
       - name: Upload Windows Build
         uses: actions/upload-artifact@v4
         with:
           name: sanabil-windows-x64
-          path: sanabil-windows-x64.zip
+          path: markaz_sanabilul_uloom_windows.zip
           retention-days: 30
           if-no-files-found: error
 
@@ -62,5 +62,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: sanabil-windows-x64.zip
+          files: markaz_sanabilul_uloom_windows.zip
           generate_release_notes: true

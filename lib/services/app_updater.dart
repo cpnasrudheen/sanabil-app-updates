@@ -19,7 +19,7 @@ class AppUpdateInfo {
 
 class AppUpdater {
   // Increase this value whenever you publish a new Windows release.
-  static const String currentVersion = '1.0.3';
+  static const String currentVersion = '1.0.4';
   static const String githubOwner = 'cpnasrudheen';
   static const String repository = 'sanabil-app-updates';
   static const String expectedAssetName = 'markaz_sanabilul_uloom_windows.zip';
