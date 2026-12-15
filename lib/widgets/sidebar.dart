@@ -123,6 +123,11 @@ class _SidebarState extends State<Sidebar> {
                       'Other Activities',
                       10,
                     ),
+                    _menuItem(
+                      Icons.quiz_rounded,
+                      'Exam Management',
+                      11,
+                    ),
 
                     const Spacer(),
 

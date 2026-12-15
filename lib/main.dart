@@ -27,6 +27,7 @@ import 'screens/customer_order_screen.dart';
 import 'screens/online_services_home_screen.dart';
 import 'screens/course_registration_admin_screen.dart';
 import 'screens/other_activities_admin_screen.dart';
+import 'screens/exam_management_screen.dart';
 
 import 'widgets/sidebar.dart';
 
@@ -1088,7 +1089,9 @@ class _AdminMainLayoutState extends State<AdminMainLayout> {
     AdvertisementsScreen(),
     ExpensesScreen(),
     CourseRegistrationAdminScreen(),
-    OtherActivitiesAdminScreen(),  ];
+    OtherActivitiesAdminScreen(),
+    ExamManagementScreen(),
+  ];
 
   Widget _buildAdminScreen(int activeIndex) {
     if (activeIndex == 2) {

@@ -92,6 +92,7 @@ class _BillingScreenState extends State<BillingScreen> {
   final TextEditingController gstController = TextEditingController(text: '0');
 
   final TextEditingController notesController = TextEditingController();
+  final TextEditingController pdfFileNameController = TextEditingController();
 
   final ScrollController _invoiceItemsScrollController = ScrollController();
 
@@ -242,6 +243,7 @@ class _BillingScreenState extends State<BillingScreen> {
     discountController.dispose();
     gstController.dispose();
     notesController.dispose();
+    pdfFileNameController.dispose();
     _invoiceItemsScrollController.dispose();
 
     super.dispose();
@@ -815,6 +817,19 @@ class _BillingScreenState extends State<BillingScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      Future.delayed(const Duration(milliseconds: 200), shareBillPdf);
+                    },
+                    icon: const Icon(Icons.share_rounded),
+                    label: const Text('Share PDF'),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1319,6 +1334,58 @@ class _BillingScreenState extends State<BillingScreen> {
     );
   }
 
+// Ask for one filename and reuse it for Save and Share.
+  Future<String?> _askPdfFileName() async {
+    pdfFileNameController.text = billNumber.trim().isEmpty
+        ? 'Sanabil_Bill'
+        : billNumber.trim();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('PDF File Name'),
+        content: TextField(
+          controller: pdfFileNameController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Enter file name',
+            hintText: 'e.g. Sanabil Book Store December 2026',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, pdfFileNameController.text.trim()),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (name == null) return null;
+    final cleaned = name
+        .replaceAll(RegExp(r'[\\\\/:*?"<>|]'), '_')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return cleaned.isEmpty ? (billNumber.isEmpty ? 'Sanabil_Bill' : billNumber) : cleaned;
+  }
+
+  Future<void> shareBillPdf() async {
+    if (billItems.isEmpty) {
+      _showMessage('Please add at least one book before sharing');
+      return;
+    }
+    final fileName = await _askPdfFileName();
+    if (fileName == null) return;
+    setState(() => isPrinting = true);
+    try {
+      final bytes = await _generateInvoicePdf();
+      await Printing.sharePdf(bytes: bytes, filename: '$fileName.pdf');
+    } catch (e) {
+      if (mounted) _showMessage('PDF share failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => isPrinting = false);
+    }
+  }
+
 // ============================================================
 // PRINT BILL
 // ============================================================
@@ -1331,6 +1398,8 @@ class _BillingScreenState extends State<BillingScreen> {
       return;
     }
 
+    final fileName = await _askPdfFileName();
+    if (fileName == null) return;
     setState(() {
       isPrinting = true;
     });
@@ -1339,7 +1408,7 @@ class _BillingScreenState extends State<BillingScreen> {
       final Uint8List pdfBytes = await _generateInvoicePdf();
 
       await Printing.layoutPdf(
-        name: billNumber,
+        name: fileName,
         onLayout: (PdfPageFormat format) async {
           return pdfBytes;
         },
@@ -1369,6 +1438,8 @@ class _BillingScreenState extends State<BillingScreen> {
       return;
     }
 
+    final String? chosenName = await _askPdfFileName();
+    if (chosenName == null) return;
     setState(() {
       isPrinting = true;
     });
@@ -1376,7 +1447,7 @@ class _BillingScreenState extends State<BillingScreen> {
     try {
       final Uint8List pdfBytes = await _generateInvoicePdf();
 
-      final String cleanBillNumber = billNumber.trim();
+      final String cleanBillNumber = chosenName;
 
       final FileSaveLocation? saveLocation = await getSaveLocation(
         suggestedName: '$cleanBillNumber.pdf',
@@ -1442,7 +1513,10 @@ class _BillingScreenState extends State<BillingScreen> {
         'billNumber': billNumber,
         'orderId': _sourceOrderId,
         'customer': customerController.text.trim(),
+        'customerName': customerController.text.trim(),
         'mobile': mobileController.text.trim(),
+        'paymentMode': 'Cash',
+        'pdfFileName': pdfFileNameController.text.trim(),
         'subTotal': subTotal,
         'discountPercent': discountPercent,
         'discountAmount': discountAmount,
@@ -1452,6 +1526,7 @@ class _BillingScreenState extends State<BillingScreen> {
         'totalQty': totalQty,
         'notes': notesController.text.trim(),
         'date': Timestamp.now(),
+        'createdAt': Timestamp.now(),
         'items': billItems.map((item) {
           return {
             'book': item.bookName,
@@ -1506,6 +1581,7 @@ class _BillingScreenState extends State<BillingScreen> {
       discountController.text = '0';
       gstController.text = '0';
       notesController.clear();
+      pdfFileNameController.clear();
 
       _resetSelectedBook();
 

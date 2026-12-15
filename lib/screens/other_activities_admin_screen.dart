@@ -862,6 +862,24 @@ class _OtherActivityAdminEditorDialogState extends State<OtherActivityAdminEdito
   }
 }
 
+String _formatRegistrationDateTime(dynamic value) {
+  DateTime? dateTime;
+  if (value is Timestamp) {
+    dateTime = value.toDate().toLocal();
+  } else if (value is DateTime) {
+    dateTime = value.toLocal();
+  }
+  if (dateTime == null) return 'Not available (older registration)';
+  final day = dateTime.day.toString().padLeft(2, '0');
+  final month = dateTime.month.toString().padLeft(2, '0');
+  final year = dateTime.year.toString();
+  final hour24 = dateTime.hour;
+  final hour = (hour24 % 12 == 0) ? 12 : hour24 % 12;
+  final minute = dateTime.minute.toString().padLeft(2, '0');
+  final period = hour24 >= 12 ? 'PM' : 'AM';
+  return '$day/$month/$year  $hour:$minute $period';
+}
+
 class OtherActivityAdminRegistrationsScreen extends StatelessWidget {
   const OtherActivityAdminRegistrationsScreen({
     super.key, required this.activityId, required this.activityTitle,
@@ -1052,6 +1070,7 @@ class OtherActivityAdminRegistrationsScreen extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       'Registration: ${d['registrationNumber'] ?? ''}\\n'
+                          'Registered: ${_formatRegistrationDateTime(d['createdAt'])}\\n'
                           'Mobile: ${d['mobile'] ?? ''}\\n'
                           'Category: ${d['category'] ?? ''} — ₹${d['kitPrice'] ?? 0}\\n'
                           'Payment: $status',
@@ -1131,6 +1150,7 @@ class OtherActivityRegistrationAdminDetailsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             detail('Registration No.', data['registrationNumber']),
+            detail('Registration date & time', _formatRegistrationDateTime(data['createdAt'])),
             detail('Activity', data['activityTitle']),
             detail('Name', data['participantName']),
             detail('Mobile / WhatsApp', data['mobile']),

@@ -56,7 +56,6 @@ class DefaultFirebaseOptions {
     storageBucket: 'markazsanabilululoom-e5643.firebasestorage.app',
     measurementId: 'G-C6H08NHQPN',
   );
-
   // ============================================================
   // ANDROID
   // ============================================================

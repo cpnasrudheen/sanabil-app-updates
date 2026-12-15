@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'customer_order_screen.dart';
 import 'course_registration_screen.dart';
 import 'exam_fee_payment_screen.dart';
+import 'sanabil_exams_screen.dart';
 import 'other_activities_customer_screen.dart';
 
 class OnlineServicesHomeScreen extends StatelessWidget {
@@ -32,6 +33,14 @@ class OnlineServicesHomeScreen extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const ExamFeePaymentScreen(),
+      ),
+    );
+  }
+
+  void _openSanabilExams(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SanabilExamsScreen(),
       ),
     );
   }
@@ -85,6 +94,14 @@ class OnlineServicesHomeScreen extends StatelessWidget {
         color: const Color(0xFF8B5CF6),
         onTap: () => _openExamFeePayment(context),
         action: 'PAY FEE',
+      ),
+      _ServiceItem(
+        title: 'Sanabil Exams',
+        subtitle: 'View and attend published examinations',
+        icon: Icons.quiz_rounded,
+        color: const Color(0xFF0F9D78),
+        onTap: () => _openSanabilExams(context),
+        action: 'VIEW EXAMS',
       ),
       _ServiceItem(
         title: 'Other Activities',

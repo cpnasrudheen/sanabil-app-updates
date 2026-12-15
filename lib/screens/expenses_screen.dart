@@ -1,4 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_selector/file_selector.dart';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -390,6 +392,22 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         data['recordedAt'] = Timestamp.now();
         await _col.add(data);
         _snack('Entry saved');
+      } else if (_editingId!.startsWith('sales:')) {
+        final saleId = _editingId!.substring('sales:'.length);
+        await _sales.doc(saleId).update({
+          'customer': _partyCtrl.text.trim(),
+          'customerName': _partyCtrl.text.trim(),
+          'grandTotal': amount,
+          'totalAmount': amount,
+          'paymentMode': _mode,
+          'mode': _mode,
+          'date': ts,
+          'billDate': ts,
+          'notes': _noteCtrl.text.trim(),
+          'accountCategory': _category,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        _snack('Bill account details updated');
       } else {
         await _col.doc(_editingId).update(data);
         _snack('Entry updated');
@@ -460,6 +478,119 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       _scroll.animateTo(0,
           duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
     }
+  }
+
+  // Full invoice editor for a Billing sale. Updates only the selected sales
+  // document; it never creates a second sale or changes other transactions.
+  Future<void> _editSalesBill(String saleId) async {
+    final ref = _sales.doc(saleId);
+    final snap = await ref.get();
+    if (!snap.exists || !mounted) {
+      _snack('Bill not found');
+      return;
+    }
+    final data = snap.data() ?? <String, dynamic>{};
+    final customer = TextEditingController(text: (data['customerName'] ?? data['customer'] ?? '').toString());
+    final mobile = TextEditingController(text: (data['mobile'] ?? '').toString());
+    final notes = TextEditingController(text: (data['notes'] ?? '').toString());
+    final fileName = TextEditingController(text: (data['pdfFileName'] ?? data['billNumber'] ?? 'Sanabil_Bill').toString());
+    final discount = TextEditingController(text: _num(data['discountPercent']).toString());
+    final gst = TextEditingController(text: _num(data['gstPercent']).toString());
+    String paymentMode = (data['paymentMode'] ?? data['mode'] ?? 'Cash').toString();
+    DateTime billDate = _dt(data['date']) ?? DateTime.now();
+    final items = ((data['items'] as List?) ?? []).map((x) {
+      final m = Map<String, dynamic>.from(x as Map);
+      return <String, dynamic>{
+        'book': (m['book'] ?? m['bookName'] ?? '').toString(),
+        'author': (m['author'] ?? '').toString(),
+        'price': _num(m['price']),
+        'qty': (_num(m['qty']).toInt()).clamp(1, 999999),
+        'stock': _num(m['stock']).toInt(),
+      };
+    }).toList();
+    double sub() => items.fold(0.0, (v, x) => v + _num(x['price']) * _num(x['qty']));
+    double total() {
+      final d = (double.tryParse(discount.text) ?? 0).clamp(0, 100);
+      final g = (double.tryParse(gst.text) ?? 0).clamp(0, 100);
+      final after = sub() * (1 - d / 100);
+      return after * (1 + g / 100);
+    }
+    Future<Uint8List> makePdf() async {
+      final doc = pw.Document();
+      doc.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, build: (_) => [
+        pw.Text('MARKAZ SANABILUL ULOOM', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 8),
+        pw.Text('Invoice: ${(data['billNumber'] ?? saleId).toString()}'),
+        pw.Text('Date: ${_day(billDate)}'),
+        pw.Text('Customer: ${customer.text}'),
+        pw.Text('Mobile: ${mobile.text}'),
+        pw.SizedBox(height: 16),
+        pw.Table.fromTextArray(
+          headers: ['#', 'Book', 'Author', 'Price', 'Qty', 'Total'],
+          data: items.asMap().entries.map((e) => [
+            '${e.key + 1}', e.value['book'].toString(), e.value['author'].toString(),
+            _money(_num(e.value['price'])), '${e.value['qty']}',
+            _money(_num(e.value['price']) * _num(e.value['qty']))
+          ]).toList(),
+        ),
+        pw.SizedBox(height: 12),
+        pw.Align(alignment: pw.Alignment.centerRight, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+          pw.Text('Subtotal: ${_money(sub())}'),
+          pw.Text('Discount: ${discount.text}%'),
+          pw.Text('GST: ${gst.text}%'),
+          pw.Text('Grand Total: ${_money(total())}', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
+        ])),
+        if (notes.text.trim().isNotEmpty) pw.Text('Notes: ${notes.text}'),
+      ]));
+      return doc.save();
+    }
+    await showDialog<void>(context: context, barrierDismissible: false, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDlg) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('Edit Complete Bill'),
+        content: SizedBox(width: 760, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: customer, decoration: const InputDecoration(labelText: 'Customer Name')),
+          TextField(controller: mobile, decoration: const InputDecoration(labelText: 'Mobile Number')),
+          const SizedBox(height: 8),
+          Row(children: [Expanded(child: DropdownButtonFormField<String>(value: _modes.contains(paymentMode) ? paymentMode : 'Cash', decoration: const InputDecoration(labelText: 'Payment Mode'), items: _modes.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => setDlg(() => paymentMode = v ?? 'Cash'))), const SizedBox(width: 8), TextButton(onPressed: () async { final d = await showDatePicker(context: ctx, initialDate: billDate, firstDate: DateTime(2015), lastDate: DateTime.now().add(const Duration(days: 365))); if (d != null) setDlg(() => billDate = d); }, child: Text(_day(billDate)))]),
+          const Divider(height: 24),
+          ...items.asMap().entries.map((entry) {
+            final i = entry.key; final item = entry.value;
+            final name = TextEditingController(text: item['book'].toString());
+            final author = TextEditingController(text: item['author'].toString());
+            final price = TextEditingController(text: _num(item['price']).toStringAsFixed(2));
+            final qty = TextEditingController(text: item['qty'].toString());
+            return Card(margin: const EdgeInsets.only(bottom: 8), child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
+              Row(children: [Expanded(child: Text('Item ${i+1}', style: const TextStyle(fontWeight: FontWeight.bold))), IconButton(onPressed: () => setDlg(() => items.removeAt(i)), icon: const Icon(Icons.delete_outline, color: Colors.red))]),
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'Book Name'), onChanged: (v) => item['book'] = v),
+              TextField(controller: author, decoration: const InputDecoration(labelText: 'Author'), onChanged: (v) => item['author'] = v),
+              Row(children: [Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Unit Price'), onChanged: (v) => item['price'] = double.tryParse(v) ?? 0)), const SizedBox(width: 8), Expanded(child: TextField(controller: qty, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity'), onChanged: (v) => item['qty'] = int.tryParse(v) ?? 1))]),
+              Align(alignment: Alignment.centerRight, child: Text('Line Total: ${_money(_num(item['price']) * _num(item['qty']))}')),
+            ])));
+          }),
+          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => setDlg(() => items.add({'book':'','author':'','price':0.0,'qty':1,'stock':0})), icon: const Icon(Icons.add), label: const Text('Add Book Item'))),
+          Row(children: [Expanded(child: TextField(controller: discount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Discount %'), onChanged: (_) => setDlg((){}))), const SizedBox(width: 8), Expanded(child: TextField(controller: gst, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'GST %'), onChanged: (_) => setDlg((){})))]),
+          TextField(controller: notes, decoration: const InputDecoration(labelText: 'Notes')),
+          TextField(controller: fileName, decoration: const InputDecoration(labelText: 'PDF File Name')),
+          const SizedBox(height: 12), Align(alignment: Alignment.centerRight, child: Text('Grand Total: ${_money(total())}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+        ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          OutlinedButton.icon(onPressed: () async { try { final b = await makePdf(); await Printing.layoutPdf(name: fileName.text.trim().isEmpty ? 'Sanabil_Bill' : fileName.text.trim(), onLayout: (_) async => b); } catch (_) { _snack('Could not open print dialog'); } }, icon: const Icon(Icons.print), label: const Text('Print')),
+          OutlinedButton.icon(onPressed: () async { try { final b = await makePdf(); await Printing.sharePdf(bytes: b, filename: '${fileName.text.trim().isEmpty ? 'Sanabil_Bill' : fileName.text.trim()}.pdf'); } catch (_) { _snack('Could not share PDF'); } }, icon: const Icon(Icons.share), label: const Text('Share PDF')),
+          OutlinedButton.icon(onPressed: () async { try { final b = await makePdf(); final loc = await getSaveLocation(suggestedName: '${fileName.text.trim().isEmpty ? 'Sanabil_Bill' : fileName.text.trim()}.pdf', acceptedTypeGroups: const [XTypeGroup(label: 'PDF', extensions: ['pdf'])]); if (loc != null) await XFile.fromData(b, mimeType: 'application/pdf', name: '${fileName.text.trim()}.pdf').saveTo(loc.path); } catch (_) { _snack('Could not save PDF'); } }, icon: const Icon(Icons.picture_as_pdf), label: const Text('Save PDF')),
+          ElevatedButton.icon(onPressed: () async {
+            if (items.isEmpty || items.any((x) => (x['book'] as String).trim().isEmpty || _num(x['price']) < 0 || _num(x['qty']) < 1)) { _snack('Please check book items, prices and quantities'); return; }
+            try {
+              final subtotal = sub(); final dp = (double.tryParse(discount.text) ?? 0).clamp(0, 100); final gp = (double.tryParse(gst.text) ?? 0).clamp(0, 100); final da = subtotal * dp / 100; final ga = (subtotal-da) * gp / 100; final grand = subtotal-da+ga;
+              await ref.update({'customer':customer.text.trim(),'customerName':customer.text.trim(),'mobile':mobile.text.trim(),'paymentMode':paymentMode,'mode':paymentMode,'date':Timestamp.fromDate(billDate),'billDate':Timestamp.fromDate(billDate),'notes':notes.text.trim(),'items':items,'subTotal':subtotal,'discountPercent':dp,'discountAmount':da,'gstPercent':gp,'gstAmount':ga,'grandTotal':grand,'totalAmount':grand,'totalQty':items.fold<int>(0,(v,x)=>v+_num(x['qty']).toInt()),'pdfFileName':fileName.text.trim(),'updatedAt':FieldValue.serverTimestamp()});
+              if (ctx.mounted) Navigator.pop(ctx); if (mounted) _snack('Bill updated successfully');
+            } catch (err) { _snack('Bill update failed. Please check Firestore permissions.'); }
+          }, icon: const Icon(Icons.save), label: const Text('Save Bill Changes')),
+        ],
+      ),
+    ));
+    customer.dispose(); mobile.dispose(); notes.dispose(); fileName.dispose(); discount.dispose(); gst.dispose();
   }
 
   Future<bool> _delete(_Entry e) async {
@@ -775,17 +906,31 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                         style: const TextStyle(color: _muted),
                       ),
                       isThreeLine: true,
-                      trailing: IconButton(
-                        tooltip: sourceManaged
-                            ? 'Delete original ${e.id.startsWith('order:') ? 'order' : 'bill'} and transaction'
-                            : 'Delete transaction',
-                        icon: const Icon(Icons.delete_outline_rounded, color: _red),
-                        onPressed: () async {
-                          final deleted = await _delete(e);
-                          if (deleted) {
-                            setDialogState(() => visible.removeWhere((x) => x.id == e.id));
-                          }
-                        },
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (e.id.startsWith('sales:'))
+                            IconButton(
+                              tooltip: 'Edit bill account details',
+                              icon: const Icon(Icons.edit_outlined, color: kCyan),
+                              onPressed: () {
+                                Navigator.pop(dialogContext);
+                                _editSalesBill(e.id.substring('sales:'.length));
+                              },
+                            ),
+                          IconButton(
+                            tooltip: sourceManaged
+                                ? 'Delete original ${e.id.startsWith('order:') ? 'order' : 'bill'} and transaction'
+                                : 'Delete transaction',
+                            icon: const Icon(Icons.delete_outline_rounded, color: _red),
+                            onPressed: () async {
+                              final deleted = await _delete(e);
+                              if (deleted) {
+                                setDialogState(() => visible.removeWhere((x) => x.id == e.id));
+                              }
+                            },
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -1308,10 +1453,14 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final details = [e.party, e.note, if (e.ref.isNotEmpty) 'Ref: ${e.ref}']
         .where((s) => s.isNotEmpty)
         .join(' · ');
-    final actions = e.id.startsWith('sales:') || e.id.startsWith('order:')
+    final actions = e.id.startsWith('order:')
         ? const Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Icon(Icons.link_rounded, color: kCyan, size: 18))
         : Row(mainAxisSize: MainAxisSize.min, children: [
-      IconButton(visualDensity: VisualDensity.compact, onPressed: () => _startEdit(e), icon: const Icon(Icons.edit_outlined, color: kCyan, size: 19)),
+      IconButton(
+        tooltip: e.id.startsWith('sales:') ? 'Edit bill account details' : 'Edit entry',
+        visualDensity: VisualDensity.compact,
+        onPressed: () => e.id.startsWith('sales:') ? _editSalesBill(e.id.substring('sales:'.length)) : _startEdit(e),
+        icon: const Icon(Icons.edit_outlined, color: kCyan, size: 19)),
       IconButton(visualDensity: VisualDensity.compact, onPressed: () => _delete(e), icon: const Icon(Icons.delete_outline_rounded, color: _muted, size: 19)),
     ]);
     final unitShort = e.unit == 'school' ? 'School' : 'Book Shop';
